@@ -142,25 +142,26 @@ export function getSystemPrompt(
  *
  * Format:
  *   Translate the following paragraphs.
- *   Each paragraph begins with an ID.
- *   Return one translated paragraph for each ID.
+ *   Each paragraph is wrapped in <ID=N>...</ID> tags.
+ *   Return one translated paragraph wrapped in matching <ID=N>...</ID> tags for each ID.
  *
  *   <ID=1>
  *   paragraph text...
+ *   </ID>
  *
  *   <ID=2>
  *   paragraph text...
+ *   </ID>
  */
 export function buildUserPrompt(paragraphs: TranslatableParagraph[]): string {
   const header = [
     "Translate the following paragraphs.",
-    "Each paragraph begins with an ID.",
-    "Return one translated paragraph for each ID.",
-    "Preserve the <ID=N> tag at the start of each translated paragraph.",
+    "Each paragraph is wrapped in <ID=N>...</ID> tags.",
+    "Return one translated paragraph wrapped in matching <ID=N>...</ID> tags for each ID.",
   ].join("\n");
 
   const body = paragraphs
-    .map((p) => `<ID=${p.id}>\n${p.text}`)
+    .map((p) => `<ID=${p.id}>\n${p.text}\n</ID>`)
     .join("\n\n");
 
   return `${header}\n\n${body}`;

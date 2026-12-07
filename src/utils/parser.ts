@@ -6,39 +6,49 @@
 /**
  * Parses the LLM response into a map of id → translated text.
  *
- * Expected format (the LLM should mirror the user prompt format):
+ * Expected format (explicit <ID=N>...</ID> blocks):
  *
  *   <ID=1>
  *   Translated paragraph one...
+ *   </ID>
  *
  *   <ID=2>
  *   Translated paragraph two...
+ *   </ID>
+ *
+ * Also tolerates </ID=N> closing tags, omitted closing tags (falls back to
+ * the next <ID=M> or end of response), and case variations.
  */
 export function parseTranslationResponse(
   response: string
 ): Map<number, string> {
   const result = new Map<number, string>();
 
-  // Split on <ID=N> markers
-  // Pattern matches <ID=123> with optional surrounding whitespace
+  // Match opening <ID=N> and closing </ID> or </ID=N> markers (case-insensitive)
   const idPattern = /<ID=(\d+)>/gi;
+  const closePattern = /<\/ID(?:\s*=\s*\d+)?\s*>/i;
 
-  const parts: { id: number; startIdx: number }[] = [];
+  const parts: { id: number; tagStart: number; contentStart: number }[] = [];
   let match: RegExpExecArray | null;
 
   while ((match = idPattern.exec(response)) !== null) {
-    parts.push({ id: parseInt(match[1], 10), startIdx: match.index + match[0].length });
+    parts.push({
+      id: parseInt(match[1], 10),
+      tagStart: match.index,
+      contentStart: match.index + match[0].length,
+    });
   }
 
   for (let i = 0; i < parts.length; i++) {
-    const { id, startIdx } = parts[i];
-    const endIdx = i + 1 < parts.length ? parts[i + 1].startIdx - parts[i + 1].id.toString().length - 5 : response.length;
-    // More robust: find the next <ID= tag position
-    const nextTagPos = i + 1 < parts.length
-      ? response.indexOf("<ID=", startIdx)
-      : response.length;
+    const { id, contentStart } = parts[i];
+    const nextOpenPos = i + 1 < parts.length ? parts[i + 1].tagStart : response.length;
+    const rawBlock = response.slice(contentStart, nextOpenPos);
 
-    const text = response.slice(startIdx, nextTagPos).trim();
+    // Stop at closing </ID> or </ID=N> if present; otherwise keep up to nextOpenPos
+    const closeMatch = closePattern.exec(rawBlock);
+    const blockContent = closeMatch ? rawBlock.slice(0, closeMatch.index) : rawBlock;
+
+    const text = blockContent.trim();
     if (text.length > 0) {
       result.set(id, text);
     }

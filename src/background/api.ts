@@ -405,8 +405,8 @@ async function callChromeTranslator(
     );
   }
 
-  // Extract <ID=N> blocks from userPrompt to preserve parser compatibility
-  const idPattern = /<ID=(\d+)>([\s\S]*?)(?=(?:<ID=\d+>|$))/gi;
+  // Extract <ID=N>...</ID> blocks from userPrompt to preserve parser compatibility
+  const idPattern = /<ID=(\d+)>([\s\S]*?)(?=(?:<\/ID(?:\s*=\s*\d+)?\s*>|<ID=\d+>|$))/gi;
   let blockMatch: RegExpExecArray | null;
   const outputs: string[] = [];
 
@@ -415,7 +415,7 @@ async function callChromeTranslator(
     const text = blockMatch[2].trim();
     if (!text) continue;
     const translated = await translator.translate(text);
-    outputs.push(`<ID=${id}>\n${translated}`);
+    outputs.push(`<ID=${id}>\n${translated}\n</ID>`);
   }
 
   if (typeof translator.destroy === "function") {
